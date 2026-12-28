@@ -1,0 +1,177 @@
+# esphome-broetje-btw
+
+Read-only **L-BUS (CAN) sniffer** for the **Brötje BTW B** heat pump water heater
+(BTW 200 B / BTW 250 B, control board **CU-HW-01**), built with an ESP32, an SN65HVD230
+transceiver and ESPHome. It brings tank temperature, fill level, available showers and the
+appliance status into Home Assistant – without any official interface (the unit has no
+Modbus, eBUS, WiFi or Bluetooth).
+
+The board belongs to the **BDR Thermea** family (Brötje, Remeha, De Dietrich, Baxi), so
+the findings below probably apply to related appliances as well.
+
+> **Listen-only.** The transceiver's TX input is tied to 3V3 and the CAN controller runs in
+> `LISTENONLY` mode. The ESP32 never transmits – not even ACK bits.
+
+![status](https://img.shields.io/badge/status-working-brightgreen) Tested on a BTW 250 B
+(2023, R290) with ESPHome 2026.12.
+
+---
+
+## What you get in Home Assistant
+
+| Entity | Source | Availability |
+|---|---|---|
+| Status (text) + status code | PDO `0x482` (sent by the board every 10 s), fallback SDO `503F` | always |
+| Sub status code | PDO `0x482` | always |
+| Tank temperature bottom | SDO `503F/00` bytes 18–19 | always |
+| Tank fill level (%) | SDO `562A/01` | always |
+| Showers available (40 °C) | SDO `5629/01` | always |
+| Tank temperature top | SDO `5606/00` | only while a menu that shows it is open |
+| Ambient air temperature | SDO `435F/00` | only while a menu that shows it is open |
+| CAN diagnostics | ESP32 TWAI | always |
+
+"Always" means: polled by the control panel's main screen or broadcast by the board.
+Everything else (operating hours, starts, defrost counters …) only appears on the bus while
+the corresponding menu is open on the panel – see [Limitations](#limitations).
+
+---
+
+## Hardware
+
+- ESP32 with a classic TWAI controller (e.g. ESP32-WROOM-32 DevKit)
+- SN65HVD230 3.3 V CAN transceiver module
+- own USB power supply for the ESP32 (no protective earth)
+
+### Wiring
+
+The free L-BUS socket **X7** sits on the low-voltage side of the CU-HW-01 board next to X8
+(X8 goes to the control panel). Pins counted left to right:
+
+| X7 pin | Measured (unit on) | Meaning | Connect to |
+|---|---|---|---|
+| 1 | 2.5 V | CAN-H | module **CANH** |
+| 2 | 2.5 V | CAN-L | module **CANL** |
+| 3 | 5 V | logic / wake – **do not connect** | – |
+| 4 | 0 V | GND | module **GND** + ESP32 GND |
+| 5 | 24 V | panel supply – **do not connect** | – |
+
+| SN65HVD230 module | ESP32 |
+|---|---|
+| 3V3 | 3V3 |
+| GND | GND |
+| CRX | GPIO21 |
+| **CTX** | **3V3** (makes transmitting physically impossible) |
+
+**Remove the 120 Ω termination resistor** (SMD `121`, labelled R2 on common modules). The bus
+is already terminated; after removal the resistance CANH–CANL on the module should be several kΩ.
+Do **not** bridge the pads.
+
+### Safety
+
+- Work only with the unit **disconnected from mains**. The board's 230 V section is right next to X7.
+- The refrigerant is **R290 (propane)** – never work on the refrigerant circuit.
+- Keep CANH/CANL short and twisted, add strain relief at the solder joints, mount the ESP32
+  outside the electronics compartment.
+- Power the ESP32 from its own USB supply. Don't connect it to an earthed PC while it is wired
+  to the bus (flash at the desk, then use OTA).
+
+---
+
+## Firmware
+
+1. Copy [`esphome/btw-lbus.yaml`](esphome/btw-lbus.yaml) and [`esphome/btw_sdo.h`](esphome/btw_sdo.h)
+   into your ESPHome config directory.
+2. Add `btw_api_key`, `btw_ota_password`, `wifi_ssid`, `wifi_password` to `secrets.yaml`.
+3. Flash via USB, then connect to X7.
+
+With **Log CAN data** switched on, the log shows every *change*:
+
+```
+[sdo]   503F/00 [40] 03 00 10 08 00 00 00 00 01 15 FF FF FF FF 00 00 00 00 CE 10 ...
+[frame] 482 [8] 01 01 01 15 FF FF FF 00
+```
+
+All decoded SDO objects are dumped every 10 minutes. [`tools/sdo_decode.py`](tools/sdo_decode.py)
+decodes raw frame logs offline.
+
+---
+
+## Bus findings
+
+- **1000 kbit/s**, 11-bit IDs, CANopen. Pins 1/2 = CAN-H/CAN-L as listed above.
+- Roughly 1,600 frames/min with the panel on its main screen.
+
+| CAN ID | Meaning |
+|---|---|
+| `0x241` / `0x1C1` | SDO **requests from the control panel** / **responses from the board** (non-standard COB-IDs) |
+| `0x482` | PDO from the board, byte 0 = multiplexer; `01 01 <status> <sub status> …` (`03 …` = second channel, unused) |
+| `0x100` | CANopen TIME (ms since midnight + days since 1984-01-01; follows the panel clock) |
+| `0x080` | SYNC |
+| `0x703` | heartbeat node 3 (`05` = operational) |
+| `0x076` | 1-byte counter |
+| `0x402`, `0x382`, `0x282`, `0x281`, `0x7E5` | constant so far |
+
+The control panel polls about 45 objects cyclically via SDO upload (expedited and segmented),
+about half of them answered with abort `0x06020000` (object does not exist). Since the
+responses are on the bus, the values can be read **passively**.
+
+When a menu is built, the panel uploads menu descriptors (`502B/xx`) that contain the
+**parameter codes from the manual** (AM012, DM001 …). That made the mapping unambiguous.
+
+### Object dictionary (excerpt)
+
+Little endian. Temperatures are int16 in 0.01 °C.
+
+| Object | Code | Meaning | Example | On the bus |
+|---|---|---|---|---|
+| PDO `0x482` byte 2 / 3 | AM012 / AM014 | status / sub status | 1 / 21 | always |
+| `503F/00` byte 8 / 9 | AM012 / AM014 | status / sub status | 1 / 21 | always |
+| `503F/00` bytes 18–19 | DM001 | tank temperature bottom | 4301 = 43.01 °C | always |
+| `562A/01` | DM104 | tank fill level % | 35 | always |
+| `5629/01` | DM094 | showers available at 40 °C | 8 | always |
+| `5610/00` | – | comfort setpoint | 5000 = 50 °C | always |
+| `363E…3644/01` | – | time program Mon–Sun (see below) | | always |
+| `500F/00` / `5011/00` | AM012 / AM014 | status / sub status | | menu "Setpoints / signal status" |
+| `50A9/00` | AM101 | internal setpoint | 5000 | menu |
+| `5601/00` / `5606/00` | DM001 / DM006 | tank bottom / top | 4301 / 4109 | menu |
+| `433C/00` / `435F/00` | – | evaporation / ambient air temperature | 2381 / 2160 | menu |
+| `560C/00` / `560D/00` | – | DHW starts / DHW operating hours | 5395 / 10270 | menu "Counters" |
+| `50AF/00` / `50B1/00` | – | backup heater hours / starts | 1854 / 5472 | counters |
+| `436B/00` / `436C/00` | – | defrost time / defrost cycles | 0 / 0 | counters |
+| `5040/00` / `5041/00` | – | operating hours / hours since service, **unit 2 h** | 5275 (= 10550 h) | counters |
+| `5042/00` | – | starts since service | 5651 | counters |
+| `1003/xx`, `2002/xx`, `2004/xx` | – | error history (`2002` = CANopen time stamp) | | menu "Error history" |
+| `5044…5089` | – | energy counters → **not supported** by the unit (display shows `--kWh`) | abort / `FFFFFFFF` | |
+
+**Status codes** (AM012): 0 = standby, 1 = heat demand (confirmed); the remaining texts in
+`btw_sdo.h` follow the usual BDR Thermea list and are not verified yet.
+
+**Time program** (`363E…3644/01`, one object per weekday, 19 bytes):
+`02 E6 10 1E E6 00 78 …` = 2 switch points of `E6 <activity> <time in 10 min>` →
+`10 1E` = comfort from 05:00, `00 78` = eco from 20:00.
+
+Full captures: [`docs/captures/`](docs/captures/).
+
+---
+
+## Limitations
+
+- Values the control panel doesn't display are never requested, so they never appear on the bus.
+  Counters and the top/air temperatures could only be read continuously by **sending SDO
+  requests** – deliberately not done here. If you want to try: use a transceiver with
+  **dominant time-out** (e.g. TCAN1042, MCP2562) so a crashed ESP32 cannot block the bus,
+  and only ever send upload (read) requests.
+- No energy counter in the appliance; use an external power meter.
+- Not affiliated with Brötje or BDR Thermea. Use at your own risk; tampering with the appliance
+  may void the warranty.
+
+## Related projects
+
+- RemehaCAN ESPHome component (CANopen on Remeha boilers):
+  <https://community.home-assistant.io/t/remehacan-component-reading-remeha-can-bus-from-esphome/881870>
+- BDR Thermea object dictionary via BLE: <https://github.com/d-lebed/esphome-bdr-ble>
+- ESP32RET, generic CAN sniffer: <https://github.com/collin80/ESP32RET>
+
+## License
+
+[MIT](LICENSE)

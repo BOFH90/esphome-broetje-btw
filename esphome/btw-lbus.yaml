@@ -1,0 +1,247 @@
+# Brötje BTW B heat pump water heater – read-only L-BUS (CAN) sniffer for ESPHome / Home Assistant.
+#
+# Hardware: ESP32 (classic, TWAI) + SN65HVD230 module
+#   - module CTX tied to 3V3  -> transmitting is impossible in hardware
+#   - module CRX -> GPIO21
+#   - 120 ohm termination resistor on the module REMOVED (bus is already terminated)
+#   - CANH / CANL / GND -> X7 pins 1 / 2 / 4 on the CU-HW-01 board (see README)
+#
+# Copy btw_sdo.h next to this file. Needs ESPHome 2025.x or newer (esp32_can "mode: LISTENONLY").
+
+substitutions:
+  name: btw-lbus
+  friendly_name: BTW L-BUS
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  includes:
+    - btw_sdo.h
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+  logs:
+    canbus: ERROR   # avoids "max_frames_per_loop" warnings; error counters are exposed as sensors
+
+api:
+  encryption:
+    key: !secret btw_api_key
+
+ota:
+  - platform: esphome
+    password: !secret btw_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+globals:
+  - id: log_frames
+    type: bool
+    initial_value: "true"
+  - id: frames_total
+    type: uint32_t
+    initial_value: "0"
+  - id: frames_last
+    type: uint32_t
+    initial_value: "0"
+  # raw (non-SDO) frames: last payload per CAN ID, logged on change
+  - id: seen_ids
+    type: std::vector<uint32_t>
+  - id: last_data
+    type: std::vector<std::array<uint8_t, 9>>   # [0] = DLC, [1..8] = bytes
+  - id: handle_frame
+    type: std::function<void(uint32_t, const std::vector<uint8_t> &)>
+    initial_value: |-
+      [](uint32_t can_id, const std::vector<uint8_t> &x) {
+        auto &v = id(seen_ids);
+        size_t n = std::find(v.begin(), v.end(), can_id) - v.begin();
+        std::array<uint8_t, 9> cur{};
+        cur[0] = x.size();
+        for (size_t i = 0; i < x.size() && i < 8; i++) cur[i + 1] = x[i];
+        bool changed = true;
+        if (n == v.size()) {
+          if (v.size() >= 64) return;
+          v.push_back(can_id); id(last_data).push_back(cur);
+        } else {
+          changed = id(last_data)[n] != cur;
+          id(last_data)[n] = cur;
+        }
+        if (changed && id(log_frames)) {
+          char buf[3 * 8 + 1] = {0};
+          for (size_t i = 0; i < x.size() && i < 8; i++) sprintf(buf + 3 * i, "%02X ", x[i]);
+          ESP_LOGI("frame", "%03X [%u] %s", (unsigned) can_id, (unsigned) x.size(), buf);
+        }
+      }
+
+canbus:
+  - platform: esp32_can
+    id: can_bus
+    rx_pin: GPIO21
+    tx_pin: GPIO22        # not connected; module CTX is tied to 3V3
+    mode: LISTENONLY      # never transmits, not even ACKs
+    can_id: 0             # required by ESPHome, unused
+    bit_rate: 1000KBPS
+    rx_queue_len: 128
+    on_frame:
+      - can_id: 0
+        can_id_mask: 0
+        use_extended_id: false
+        then:
+          - lambda: |-
+              id(frames_total)++;
+              if (can_id == 0x241) btw::on_req(x);
+              else if (can_id == 0x1C1) btw::on_resp(x, id(log_frames));
+              else {
+                // PDO 0x482 from the board (byte 0 = multiplexer): 01 01 <AM012 status> <AM014 sub status> ...
+                if (can_id == 0x482 && x.size() >= 4 && x[0] == 0x01) btw::store(0xF482, 0x01, x, false, false);
+                id(handle_frame)(can_id, x);
+              }
+
+interval:
+  - interval: 10min
+    then:
+      - lambda: 'btw::dump();'
+
+text_sensor:
+  - platform: template
+    name: "Status"
+    icon: mdi:heat-pump-outline
+    update_interval: 10s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0xF482, 0x01, 2, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 8, 1, false, v))
+        return {"unknown"};
+      return {btw::status_text(v)};
+
+sensor:
+  # --- always available (sent by the board / polled by the main screen) ---
+  - platform: template
+    name: "Status code"
+    icon: mdi:state-machine
+    accuracy_decimals: 0
+    update_interval: 10s
+    filters:
+      - delta: 0.5
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0xF482, 0x01, 2, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 8, 1, false, v)) return NAN;
+      return v;
+  - platform: template
+    name: "Sub status code"
+    icon: mdi:state-machine
+    accuracy_decimals: 0
+    update_interval: 10s
+    filters:
+      - delta: 0.5
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0xF482, 0x01, 3, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 9, 1, false, v)) return NAN;
+      return v;
+  - platform: template
+    name: "Tank temperature bottom"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0x503F, 0x00, 18, 2, true, v)) return NAN;
+      return v / 100.0f;
+  - platform: template
+    name: "Tank fill level"
+    icon: mdi:water-percent
+    unit_of_measurement: "%"
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0x562A, 0x01, 0, 1, false, v)) return NAN;
+      return v;
+  - platform: template
+    name: "Showers available"
+    icon: mdi:shower-head
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0x5629, 0x01, 0, 1, false, v)) return NAN;
+      return v;
+  # --- only while the "Setpoints / signal status" menu is open on the panel, otherwise unknown ---
+  - platform: template
+    name: "Tank temperature top"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0x5606, 0x00, 0, 2, true, v)) return NAN;
+      return v / 100.0f;
+  - platform: template
+    name: "Ambient air temperature"
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: "°C"
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: |-
+      int32_t v;
+      if (!btw::get_int(0x435F, 0x00, 0, 2, true, v)) return NAN;
+      return v / 100.0f;
+  # --- diagnostics ---
+  - platform: template
+    name: "CAN frames per minute"
+    icon: mdi:counter
+    entity_category: diagnostic
+    unit_of_measurement: "1/min"
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      uint32_t d = id(frames_total) - id(frames_last);
+      id(frames_last) = id(frames_total);
+      return d;
+  - platform: template
+    name: "CAN RX error counter"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: 'return id(can_bus).get_status().rx_error_counter;'
+  - platform: template
+    name: "CAN bus errors"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      auto s = id(can_bus).get_status();
+      return s.bus_error_count == canbus::CAN_STATUS_UNSET ? NAN : (float) s.bus_error_count;
+  - platform: wifi_signal
+    name: "WiFi signal"
+    entity_category: diagnostic
+    update_interval: 120s
+
+switch:
+  - platform: template
+    name: "Log CAN data"
+    icon: mdi:math-log
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - lambda: 'id(log_frames) = true;'
+    turn_off_action:
+      - lambda: 'id(log_frames) = false;'
+
+button:
+  - platform: restart
+    name: "Restart"
+    entity_category: config
