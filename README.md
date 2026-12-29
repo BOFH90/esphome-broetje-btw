@@ -110,6 +110,8 @@ sensor:
       name: "Tank fill level"
 ```
 
+For a fixed version use `@v1.0.0` instead of `@main` (releases are tagged).
+
 A complete configuration (WiFi, API, all sensors, fault LED) is in
 [`esphome/btw-lbus.yaml`](esphome/btw-lbus.yaml); all options are listed in
 [`components/broetje_btw/README.md`](components/broetje_btw/README.md).
