@@ -203,8 +203,6 @@ compressor** (≈ 2.3 kW instead of ≈ 0.45 kW). Only feed the PV input when th
 `02 E6 10 1E E6 00 78 …` = 2 switch points of `<flag> <activity> <time in 10 min>` →
 `10 1E` = comfort from 05:00, `00 78` = eco from 20:00 (programs 2/3 use flag `00` instead of `E6`: `02 00 10 24 00 00 84` = comfort 06:00, eco 22:00).
 
-With the display dark, the panel polls only `503F`; other objects come back once someone uses the panel.
-
 **Main object `503F/00`** (40 bytes, polled every ~2 s on the main screen), observed states:
 
 | State | Bytes 0–3 | Byte 8 / 9 | Bytes 15–16 | Bytes 18–19 |
