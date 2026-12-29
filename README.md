@@ -201,7 +201,28 @@ compressor** (≈ 2.3 kW instead of ≈ 0.45 kW). Only feed the PV input when th
 `02 E6 10 1E E6 00 78 …` = 2 switch points of `E6 <activity> <time in 10 min>` →
 `10 1E` = comfort from 05:00, `00 78` = eco from 20:00.
 
+**Main object `503F/00`** (40 bytes, polled every ~2 s on the main screen), observed states:
+
+| State | Bytes 0–3 | Byte 8 / 9 | Bytes 15–16 | Bytes 18–19 |
+|---|---|---|---|---|
+| standby | `03 00 00 08` | `00 00` | `00 00` | tank bottom |
+| heat demand, waiting | `03 00 10 08` | `01 15` | `00 00` | tank bottom |
+| compressor running | `03 02 10 08` | `04 1E` | `10 27` (10000) | tank bottom |
+| compressor + PV input | `03 06 10 08` | `04 5D` | `10 27` | tank bottom |
+
+So byte 1 looks like a bit field (bit 1 = compressor, bit 2 = PV input) and byte 2 = `10` while there is a heat demand.
+Bytes 15–16 = 10000 only while the compressor runs (100.00 %?). Byte 9 can lag behind PDO `0x482`.
+
 Full captures: [`docs/captures/`](docs/captures/).
+
+### Operating observations (BTW 250 B, December, unit in a cellar at ~21 °C)
+
+- Compressor run: 0.3–0.5 kW electrical; with the PV input active the backup heater adds ~1.8 kW (≈ 2.3 kW total).
+- After a heat demand the compressor starts after ≈ 5.5 min (sub status 21 → 107 → 30).
+- Reheating the tank from 36 °C to 50 °C (bottom sensor) took about 4 h.
+- With the time program in eco (reduced setpoint 30 °C) the unit stays in standby even with the tank at 36 °C.
+- Daily consumption in winter ≈ 4–6 kWh, in spring/summer with PV-triggered heater use ≈ 7–9 kWh.
+- Datasheet standby power (Pes, EN 16147) of the BTW 250 B: 0.025–0.029 kW.
 
 ---
 
