@@ -28,6 +28,8 @@ the findings below probably apply to related appliances as well.
 | Showers available (40 °C) | SDO `5629/01` | always |
 | Tank temperature top | SDO `5606/00` | only while a menu that shows it is open |
 | Ambient air temperature | SDO `435F/00` | only while a menu that shows it is open |
+| DHW setpoint (50 °C comfort, 60 °C with PV input) | SDO `5610/00` | always |
+| PV input active | PDO `0x482` sub status 93 | always |
 | CAN fault (problem sensor) + blinking blue LED | ESP32 TWAI: no frames for 60 s, bus-off, error counters | always |
 
 "Always" means: polled by the control panel's main screen or broadcast by the board.
@@ -81,20 +83,45 @@ Do **not** bridge the pads.
 
 ## Firmware
 
-1. Copy [`esphome/btw-lbus.yaml`](esphome/btw-lbus.yaml) and [`esphome/btw_sdo.h`](esphome/btw_sdo.h)
-   into your ESPHome config directory.
-2. Add `btw_api_key`, `btw_ota_password`, `wifi_ssid`, `wifi_password` to `secrets.yaml`.
-3. Flash via USB, then connect to X7.
+The decoder is an ESPHome **external component**, no files to copy:
 
-The log shows every *change* (raw frames per CAN ID and decoded SDO objects):
+```yaml
+external_components:
+  - source: github://BOFH90/esphome-broetje-btw@main
+    components: [broetje_btw]
+
+canbus:
+  - platform: esp32_can
+    id: can_bus
+    rx_pin: GPIO21
+    tx_pin: GPIO22        # not connected, CTX is tied to 3V3
+    mode: LISTENONLY
+    can_id: 0
+    bit_rate: 1000KBPS
+
+broetje_btw:
+  canbus_id: can_bus
+
+sensor:
+  - platform: broetje_btw
+    tank_temperature_bottom:
+      name: "Tank temperature bottom"
+    tank_fill_level:
+      name: "Tank fill level"
+```
+
+A complete configuration (WiFi, API, all sensors, fault LED) is in
+[`esphome/btw-lbus.yaml`](esphome/btw-lbus.yaml); all options are listed in
+[`components/broetje_btw/README.md`](components/broetje_btw/README.md).
+
+The log (tag `broetje_btw`) shows every *change* of raw frames and decoded SDO objects:
 
 ```
-[sdo]   503F/00 [40] 03 00 10 08 00 00 00 00 01 15 FF FF FF FF 00 00 00 00 CE 10 ...
-[frame] 482 [8] 01 01 01 15 FF FF FF 00
+[I][broetje_btw]: sdo 503F/00 [40] 03 00 10 08 00 00 00 00 01 15 FF FF FF FF 00 00 00 00 CE 10 ...
+[I][broetje_btw]: frame 482 [8] 01 01 01 15 FF FF FF 00
 ```
 
-All decoded SDO objects are dumped every 10 minutes. [`tools/sdo_decode.py`](tools/sdo_decode.py)
-decodes raw frame logs offline.
+[`tools/sdo_decode.py`](tools/sdo_decode.py) decodes raw frame logs offline.
 
 ---
 
@@ -147,7 +174,7 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | `5044…5089` | – | energy counters → **not supported** by the unit (display shows `--kWh`) | abort / `FFFFFFFF` | |
 
 **Status codes** (AM012), observed on a BTW 250 B: 0 = standby, 1 = heat demand, 4 = generator active (DHW).
-The texts for all other codes in `btw_sdo.h` follow the usual BDR Thermea list and are **not verified**
+The texts for all other codes in `components/broetje_btw/broetje_btw.cpp` follow the usual BDR Thermea list and are **not verified**
 (the text for 4 is also only inferred – the code itself was seen while the compressor ran).
 
 **Sub status codes** (AM014, from PDO `0x482` byte 3) – meaning inferred from timing, display texts not yet confirmed:

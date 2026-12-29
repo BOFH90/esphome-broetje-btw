@@ -1,12 +1,10 @@
-# Brötje BTW B heat pump water heater – read-only L-BUS (CAN) sniffer for ESPHome / Home Assistant.
+# Brötje BTW B heat pump water heater – read-only L-BUS (CAN) reader for ESPHome / Home Assistant.
 #
 # Hardware: ESP32 (classic, TWAI) + SN65HVD230 module
 #   - module CTX tied to 3V3  -> transmitting is impossible in hardware
 #   - module CRX -> GPIO21
 #   - 120 ohm termination resistor on the module REMOVED (bus is already terminated)
 #   - CANH / CANL / GND -> X7 pins 1 / 2 / 4 on the CU-HW-01 board (see README)
-#
-# Copy btw_sdo.h next to this file. Needs ESPHome 2025.x or newer (esp32_can "mode: LISTENONLY").
 
 substitutions:
   name: btw-lbus
@@ -15,18 +13,19 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  includes:
-    - btw_sdo.h
 
 esp32:
   board: esp32dev
   framework:
     type: esp-idf
 
+external_components:
+  - source: github://BOFH90/esphome-broetje-btw@main
+    components: [broetje_btw]
+
 logger:
-  level: DEBUG
   logs:
-    canbus: ERROR   # avoids "max_frames_per_loop" warnings; error counters are exposed as sensors
+    canbus: ERROR   # avoids "max_frames_per_loop" warnings; the fault sensor covers bus errors
 
 api:
   encryption:
@@ -40,49 +39,6 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 
-globals:
-  # fault indicator (blue LED on GPIO2 + binary sensor)
-  - id: last_frame_ms
-    type: uint32_t
-    initial_value: "0"
-  - id: bus_err_last
-    type: uint32_t
-    initial_value: "0"
-  - id: err_until
-    type: uint32_t
-    initial_value: "0"
-  - id: fault
-    type: bool
-    initial_value: "false"
-  # raw (non-SDO) frames: last payload per CAN ID, logged on change
-  - id: seen_ids
-    type: std::vector<uint32_t>
-  - id: last_data
-    type: std::vector<std::array<uint8_t, 9>>   # [0] = DLC, [1..8] = bytes
-  - id: handle_frame
-    type: std::function<void(uint32_t, const std::vector<uint8_t> &)>
-    initial_value: |-
-      [](uint32_t can_id, const std::vector<uint8_t> &x) {
-        auto &v = id(seen_ids);
-        size_t n = std::find(v.begin(), v.end(), can_id) - v.begin();
-        std::array<uint8_t, 9> cur{};
-        cur[0] = x.size();
-        for (size_t i = 0; i < x.size() && i < 8; i++) cur[i + 1] = x[i];
-        bool changed = true;
-        if (n == v.size()) {
-          if (v.size() >= 64) return;
-          v.push_back(can_id); id(last_data).push_back(cur);
-        } else {
-          changed = id(last_data)[n] != cur;
-          id(last_data)[n] = cur;
-        }
-        if (changed) {
-          char buf[3 * 8 + 1] = {0};
-          for (size_t i = 0; i < x.size() && i < 8; i++) sprintf(buf + 3 * i, "%02X ", x[i]);
-          ESP_LOGI("frame", "%03X [%u] %s", (unsigned) can_id, (unsigned) x.size(), buf);
-        }
-      }
-
 canbus:
   - platform: esp32_can
     id: can_bus
@@ -92,149 +48,51 @@ canbus:
     can_id: 0             # required by ESPHome, unused
     bit_rate: 1000KBPS
     rx_queue_len: 128
-    on_frame:
-      - can_id: 0
-        can_id_mask: 0
-        use_extended_id: false
-        then:
-          - lambda: |-
-              id(last_frame_ms) = millis();
-              if (can_id == 0x241) btw::on_req(x);
-              else if (can_id == 0x1C1) btw::on_resp(x, true);
-              else {
-                // PDO 0x482 from the board (byte 0 = multiplexer): 01 01 <AM012 status> <AM014 sub status> ...
-                if (can_id == 0x482 && x.size() >= 4 && x[0] == 0x01) btw::store(0xF482, 0x01, x, false, false);
-                id(handle_frame)(can_id, x);
-              }
-
-interval:
-  # fault: no frame for > 60 s, bus-off, RX error counter >= 96 or new bus errors within the last minute -> LED blinks
-  - interval: 500ms
-    then:
-      - lambda: |-
-          auto s = id(can_bus).get_status();
-          uint32_t now = millis();
-          if (s.bus_error_count != canbus::CAN_STATUS_UNSET && s.bus_error_count != id(bus_err_last)) {
-            id(bus_err_last) = s.bus_error_count;
-            id(err_until) = now + 60000;
-          }
-          id(fault) = (now - id(last_frame_ms) > 60000) || s.bus_off || s.rx_error_counter >= 96 ||
-                      (int32_t) (id(err_until) - now) > 0;
-          static bool on = false;
-          on = id(fault) ? !on : false;
-          if (on) id(status_led).turn_on(); else id(status_led).turn_off();
-  - interval: 10min
-    then:
-      - lambda: 'btw::dump();'
-
-text_sensor:
-  - platform: template
-    name: "Status"
-    icon: mdi:heat-pump-outline
-    update_interval: 10s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0xF482, 0x01, 2, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 8, 1, false, v))
-        return {"unknown"};
-      return {btw::status_text(v)};
-
-sensor:
-  # --- always available (sent by the board / polled by the main screen) ---
-  - platform: template
-    name: "Status code"
-    icon: mdi:state-machine
-    accuracy_decimals: 0
-    update_interval: 10s
-    filters:
-      - delta: 0.5
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0xF482, 0x01, 2, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 8, 1, false, v)) return NAN;
-      return v;
-  - platform: template
-    name: "Sub status code"
-    icon: mdi:state-machine
-    accuracy_decimals: 0
-    update_interval: 10s
-    filters:
-      - delta: 0.5
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0xF482, 0x01, 3, 1, false, v, 60000) && !btw::get_int(0x503F, 0x00, 9, 1, false, v)) return NAN;
-      return v;
-  - platform: template
-    name: "Tank temperature bottom"
-    device_class: temperature
-    state_class: measurement
-    unit_of_measurement: "°C"
-    accuracy_decimals: 1
-    update_interval: 60s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0x503F, 0x00, 18, 2, true, v)) return NAN;
-      return v / 100.0f;
-  - platform: template
-    name: "Tank fill level"
-    icon: mdi:water-percent
-    unit_of_measurement: "%"
-    state_class: measurement
-    accuracy_decimals: 0
-    update_interval: 60s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0x562A, 0x01, 0, 1, false, v)) return NAN;
-      return v;
-  - platform: template
-    name: "Showers available"
-    icon: mdi:shower-head
-    state_class: measurement
-    accuracy_decimals: 0
-    update_interval: 60s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0x5629, 0x01, 0, 1, false, v)) return NAN;
-      return v;
-  # --- only while the "Setpoints / signal status" menu is open on the panel, otherwise unknown ---
-  - platform: template
-    name: "Tank temperature top"
-    device_class: temperature
-    state_class: measurement
-    unit_of_measurement: "°C"
-    accuracy_decimals: 1
-    update_interval: 60s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0x5606, 0x00, 0, 2, true, v)) return NAN;
-      return v / 100.0f;
-  - platform: template
-    name: "Ambient air temperature"
-    device_class: temperature
-    state_class: measurement
-    unit_of_measurement: "°C"
-    accuracy_decimals: 1
-    update_interval: 60s
-    lambda: |-
-      int32_t v;
-      if (!btw::get_int(0x435F, 0x00, 0, 2, true, v)) return NAN;
-      return v / 100.0f;
-  # --- diagnostics ---
-  - platform: wifi_signal
-    name: "WiFi signal"
-    entity_category: diagnostic
-    update_interval: 120s
 
 output:
   - platform: gpio
-    id: status_led
-    pin: GPIO2   # blue on-board LED of most ESP32 DevKits
+    id: fault_led
+    pin: GPIO2            # blue on-board LED of most ESP32 DevKits
+
+broetje_btw:
+  canbus_id: can_bus
+  language: en            # en | de (status texts)
+  fault_led: fault_led    # optional, blinks on bus problems
+  # log_frames: true      # log every change of raw frames and decoded SDO objects
+  # update_interval: 10s
+
+sensor:
+  - platform: broetje_btw
+    tank_temperature_bottom:
+      name: "Tank temperature bottom"
+      filters:
+        - delta: 0.05
+    tank_fill_level:
+      name: "Tank fill level"
+    showers:
+      name: "Showers available"
+    dhw_setpoint:
+      name: "DHW setpoint"
+    status_code:
+      name: "Status code"
+    sub_status_code:
+      name: "Sub status code"
+    # only while a menu showing them is open on the control panel, otherwise unknown:
+    # tank_temperature_top:
+    #   name: "Tank temperature top"
+    # ambient_temperature:
+    #   name: "Ambient air temperature"
+    # evaporation_temperature:
+    #   name: "Evaporation temperature"
+
+text_sensor:
+  - platform: broetje_btw
+    status:
+      name: "Status"
 
 binary_sensor:
-  - platform: template
-    name: "CAN fault"
-    device_class: problem
-    lambda: 'return id(fault);'
-
-button:
-  - platform: restart
-    name: "Restart"
-    entity_category: config
+  - platform: broetje_btw
+    can_fault:
+      name: "CAN fault"
+    pv_active:
+      name: "PV input active"
