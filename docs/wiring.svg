@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+  <style>
+    .bg { fill: #ffffff; }
+    .box { fill: #ffffff; stroke: #1d2420; stroke-width: 1.5; }
+    .t { fill: #1d2420; }
+    .m { fill: #5d6862; font-size: 11.5px; }
+    .h { fill: #1d2420; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 600; font-size: 15px; }
+    .pin { fill: #1d2420; }
+    .w { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .v33 { stroke: #c62828; } .gnd { stroke: #2b2f2d; } .rx { stroke: #1565c0; }
+    .ch { stroke: #c77700; } .cl { stroke: #2e7d32; } .nc { stroke: #9aa39e; }
+    @media (prefers-color-scheme: dark) {
+      .bg, .box { fill: #1d2320; } .box { stroke: #e4e9e6; } .t, .h { fill: #e4e9e6; } .m { fill: #9aa59f; } .pin { fill: #e4e9e6; }
+      .v33 { stroke: #ff6b6b; } .gnd { stroke: #d5dbd7; } .rx { stroke: #64a8ff; } .ch { stroke: #ffb74d; } .cl { stroke: #7bd389; } .nc { stroke: #5f6a64; }
+    }
+  </style>
+  <rect class="bg" x="0" y="0" width="900" height="470"/>
+
+  <!-- ESP32 -->
+  <rect class="box" x="40" y="70" width="200" height="300" rx="6"/>
+  <text class="h" x="58" y="98">ESP32 DevKit</text>
+  <text class="m" x="58" y="116">WROOM-32, TWAI</text>
+  <g class="t" text-anchor="end">
+    <text x="228" y="124">3V3</text><text x="228" y="184">GND</text>
+    <text x="228" y="244">GPIO21</text><text x="228" y="304">GPIO22</text>
+  </g>
+  <circle class="pin" cx="240" cy="120" r="4"/><circle class="pin" cx="240" cy="180" r="4"/>
+  <circle class="pin" cx="240" cy="240" r="4"/><circle class="pin" cx="240" cy="300" r="4"/>
+  <rect class="box" x="110" y="370" width="60" height="18" rx="3"/>
+  <text class="m" x="140" y="408" text-anchor="middle">USB</text>
+  <text class="m" x="140" y="424" text-anchor="middle">own power supply</text>
+  <text class="m" x="140" y="440" text-anchor="middle">no protective earth</text>
+
+  <!-- SN65HVD230 -->
+  <rect class="box" x="380" y="80" width="180" height="270" rx="6"/>
+  <text class="h" x="470" y="104" text-anchor="middle">SN65HVD230</text>
+  <g class="t">
+    <text x="392" y="124">3V3</text><text x="392" y="184">GND</text>
+    <text x="392" y="244">CRX</text><text x="392" y="304">CTX</text>
+  </g>
+  <g class="t" text-anchor="end"><text x="548" y="154">CANH</text><text x="548" y="214">CANL</text></g>
+  <circle class="pin" cx="380" cy="120" r="4"/><circle class="pin" cx="380" cy="180" r="4"/>
+  <circle class="pin" cx="380" cy="240" r="4"/><circle class="pin" cx="380" cy="300" r="4"/>
+  <circle class="pin" cx="560" cy="150" r="4"/><circle class="pin" cx="560" cy="210" r="4"/>
+  <rect x="478" y="250" width="44" height="16" fill="none" stroke="#9aa39e" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text class="m" x="500" y="262" text-anchor="middle">121</text>
+  <path d="M472 244 L528 272 M528 244 L472 272" stroke="#c62828" stroke-width="2.5"/>
+  <text class="m" x="500" y="290" text-anchor="middle">remove 120 Ω,</text>
+  <text class="m" x="500" y="305" text-anchor="middle">do not bridge</text>
+
+  <!-- X7 -->
+  <rect class="box" x="700" y="110" width="150" height="250" rx="6"/>
+  <text class="h" x="775" y="96" text-anchor="middle">X7 L-BUS (CU-HW-01)</text>
+  <g class="t">
+    <text x="714" y="154">1  CAN-H</text><text x="714" y="214">2  CAN-L</text>
+    <text x="714" y="254">3  5 V</text><text x="714" y="294">4  GND</text><text x="714" y="334">5  24 V</text>
+  </g>
+  <text class="m" x="775" y="380" text-anchor="middle">pins counted left to right</text>
+  <circle class="pin" cx="700" cy="150" r="4"/><circle class="pin" cx="700" cy="210" r="4"/>
+  <circle class="pin" cx="700" cy="250" r="4"/><circle class="pin" cx="700" cy="290" r="4"/>
+  <circle class="pin" cx="700" cy="330" r="4"/>
+  <path class="nc" d="M700 250 H672 M700 330 H672" stroke-width="2"/>
+  <path d="M664 244 l12 12 M676 244 l-12 12 M664 324 l12 12 M676 324 l-12 12" stroke="#c62828" stroke-width="2"/>
+  <text class="m" x="658" y="254" text-anchor="end">do not connect</text>
+  <text class="m" x="658" y="334" text-anchor="end">do not connect</text>
+
+  <!-- wires -->
+  <path class="w v33" d="M244 120 H376"/>
+  <path class="w v33" d="M376 300 H330 V120"/>
+  <circle cx="330" cy="120" r="5" fill="#c62828"/>
+  <text class="m" x="336" y="320">CTX → 3V3</text>
+  <text class="m" x="336" y="334">(TX impossible)</text>
+
+  <path class="w gnd" d="M244 180 H376"/>
+  <path class="w gnd" d="M300 180 V400 H640 V290 H696"/>
+  <circle cx="300" cy="180" r="5" fill="#2b2f2d"/>
+  <text class="m" x="470" y="392" text-anchor="middle">common GND: ESP32 · module · X7 pin 4</text>
+
+  <path class="w rx" d="M244 240 H376"/>
+  <path class="w nc" stroke-dasharray="5 5" d="M244 300 H272"/>
+  <text class="m" x="250" y="322">n.c.</text>
+
+  <path class="w ch" d="M564 150 H696"/>
+  <path class="w cl" d="M564 210 H696"/>
+  <text class="m" x="630" y="186" text-anchor="middle">twisted, short</text>
+</svg>
