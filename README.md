@@ -164,7 +164,9 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | `562A/01` | DM104 | tank fill level % | 35 | always |
 | `5629/01` | DM094 | showers available at 40 °C | 8 | always |
 | `5610/00` | – | active DHW setpoint (comfort 50 °C, **60 °C while the PV input is active**) | 5000 / 6000 | always |
-| `363E…3644/01` | – | time program Mon–Sun (see below) | | always |
+| `363E…3644/01` | – | time program 1, Mon–Sun (see below) | | main screen |
+| `3645…364B/01`, `364C…3652/01` | – | time programs 2 and 3 (factory: comfort 06:00, eco 22:00) | | menu "DHW" |
+| `3654/01` / `3655/01` | – | comfort / reduced DHW setpoint | 5000 / 4500 (= 50 / 45 °C) | menu "DHW" |
 | `500F/00` / `5011/00` | AM012 / AM014 | status / sub status | | menu "Setpoints / signal status" |
 | `50A9/00` | AM101 | internal setpoint | 5000 | menu |
 | `5601/00` / `5606/00` | DM001 / DM006 | tank bottom / top | 4301 / 4109 | menu |
@@ -198,8 +200,10 @@ the active setpoint `5610` from 50 °C to **60 °C**, sub status 30 → **93**, 
 compressor** (≈ 2.3 kW instead of ≈ 0.45 kW). Only feed the PV input when there really is surplus.
 
 **Time program** (`363E…3644/01`, one object per weekday, 19 bytes):
-`02 E6 10 1E E6 00 78 …` = 2 switch points of `E6 <activity> <time in 10 min>` →
-`10 1E` = comfort from 05:00, `00 78` = eco from 20:00.
+`02 E6 10 1E E6 00 78 …` = 2 switch points of `<flag> <activity> <time in 10 min>` →
+`10 1E` = comfort from 05:00, `00 78` = eco from 20:00 (programs 2/3 use flag `00` instead of `E6`: `02 00 10 24 00 00 84` = comfort 06:00, eco 22:00).
+
+With the display dark, the panel polls only `503F`; other objects come back once someone uses the panel.
 
 **Main object `503F/00`** (40 bytes, polled every ~2 s on the main screen), observed states:
 
