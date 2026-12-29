@@ -61,18 +61,18 @@
   <circle class="pin" cx="700" cy="330" r="4"/>
   <path class="nc" d="M700 250 H672 M700 330 H672" stroke-width="2"/>
   <path d="M664 244 l12 12 M676 244 l-12 12 M664 324 l12 12 M676 324 l-12 12" stroke="#c62828" stroke-width="2"/>
-  <text class="m" x="658" y="254" text-anchor="end">do not connect</text>
-  <text class="m" x="658" y="334" text-anchor="end">do not connect</text>
+  <text class="m" x="658" y="254" text-anchor="end">n.c.</text>
+  <text class="m" x="658" y="334" text-anchor="end">n.c.</text>
 
   <!-- wires -->
   <path class="w v33" d="M244 120 H376"/>
   <path class="w v33" d="M376 300 H330 V120"/>
   <circle cx="330" cy="120" r="5" fill="#c62828"/>
-  <text class="m" x="336" y="320">CTX → 3V3</text>
-  <text class="m" x="336" y="334">(TX impossible)</text>
+  <text class="m" x="392" y="326">CTX tied to 3V3</text>
+  <text class="m" x="392" y="340">(TX impossible)</text>
 
   <path class="w gnd" d="M244 180 H376"/>
-  <path class="w gnd" d="M300 180 V400 H640 V290 H696"/>
+  <path class="w gnd" d="M300 180 V400 H610 V290 H696"/>
   <circle cx="300" cy="180" r="5" fill="#2b2f2d"/>
   <text class="m" x="470" y="392" text-anchor="middle">common GND: ESP32 · module · X7 pin 4</text>
 

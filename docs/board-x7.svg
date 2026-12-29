@@ -81,7 +81,8 @@
   <text class="muted" x="24" y="498">↑ lower edge of the board</text>
 
   <!-- mains warning -->
-  <text class="warn" x="44" y="88" font-size="12.5">230 V parts (fuses, relay) – unit off before touching anything</text>
+  <rect x="38" y="75" width="462" height="20" rx="4" fill="#ffffff" opacity="0.92"/>
+  <text class="warn" x="44" y="90" font-size="12.5">230 V parts (fuses, relay) – unit off before touching anything</text>
 
   <!-- pin callouts (left, below the relay) -->
   <path class="lead" d="M315 472 V520 H292"/>
