@@ -28,7 +28,7 @@ the findings below probably apply to related appliances as well.
 | Showers available (40 °C) | SDO `5629/01` | always |
 | Tank temperature top | SDO `5606/00` | only while a menu that shows it is open |
 | Ambient air temperature | SDO `435F/00` | only while a menu that shows it is open |
-| CAN diagnostics | ESP32 TWAI | always |
+| CAN fault (problem sensor) + blinking blue LED | ESP32 TWAI: no frames for 60 s, bus-off, error counters | always |
 
 "Always" means: polled by the control panel's main screen or broadcast by the board.
 Everything else (operating hours, starts, defrost counters …) only appears on the bus while
@@ -84,7 +84,7 @@ Do **not** bridge the pads.
 2. Add `btw_api_key`, `btw_ota_password`, `wifi_ssid`, `wifi_password` to `secrets.yaml`.
 3. Flash via USB, then connect to X7.
 
-With **Log CAN data** switched on, the log shows every *change*:
+The log shows every *change* (raw frames per CAN ID and decoded SDO objects):
 
 ```
 [sdo]   503F/00 [40] 03 00 10 08 00 00 00 00 01 15 FF FF FF FF 00 00 00 00 CE 10 ...
