@@ -104,12 +104,13 @@ decodes raw frame logs offline.
 | CAN ID | Meaning |
 |---|---|
 | `0x241` / `0x1C1` | SDO **requests from the control panel** / **responses from the board** (non-standard COB-IDs) |
-| `0x482` | PDO from the board, byte 0 = multiplexer; `01 01 <status> <sub status> …` (`03 …` = second channel, unused) |
+| `0x482` | PDO from the board every 10 s, byte 0 = multiplexer; `01 01 <status> <sub status> …` (`03 …` = second channel, unused) – **the reliable source for the sub status** |
+| `0x281` | PDO, `<status> <sub status> FF FF FF <int16>`; all `00`/`FF` in standby, e.g. `04 5D FF FF FF 06 10` (4 / 93 / 41.02 °C?) while the PV input is active |
 | `0x100` | CANopen TIME (ms since midnight + days since 1984-01-01; follows the panel clock) |
 | `0x080` | SYNC |
 | `0x703` | heartbeat node 3 (`05` = operational) |
 | `0x076` | 1-byte counter |
-| `0x402`, `0x382`, `0x282`, `0x281`, `0x7E5` | constant so far |
+| `0x402`, `0x382`, `0x282`, `0x7E5` | constant so far |
 
 The control panel polls about 45 objects cyclically via SDO upload (expedited and segmented),
 about half of them answered with abort `0x06020000` (object does not exist). Since the
@@ -125,11 +126,11 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | Object | Code | Meaning | Example | On the bus |
 |---|---|---|---|---|
 | PDO `0x482` byte 2 / 3 | AM012 / AM014 | status / sub status | 1 / 21 | always |
-| `503F/00` byte 8 / 9 | AM012 / AM014 | status / sub status | 1 / 21 | always |
+| `503F/00` byte 8 / 9 | AM012 / (AM014) | status / sub status – byte 9 lagged behind `0x482` (stayed 30 while `0x482` showed 93), use `0x482` | 1 / 21 | always |
 | `503F/00` bytes 18–19 | DM001 | tank temperature bottom | 4301 = 43.01 °C | always |
 | `562A/01` | DM104 | tank fill level % | 35 | always |
 | `5629/01` | DM094 | showers available at 40 °C | 8 | always |
-| `5610/00` | – | comfort setpoint | 5000 = 50 °C | always |
+| `5610/00` | – | active DHW setpoint (comfort 50 °C, **60 °C while the PV input is active**) | 5000 / 6000 | always |
 | `363E…3644/01` | – | time program Mon–Sun (see below) | | always |
 | `500F/00` / `5011/00` | AM012 / AM014 | status / sub status | | menu "Setpoints / signal status" |
 | `50A9/00` | AM101 | internal setpoint | 5000 | menu |
@@ -143,8 +144,24 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | `1003/xx`, `2002/xx`, `2004/xx` | – | error history (`2002` = CANopen time stamp) | | menu "Error history" |
 | `5044…5089` | – | energy counters → **not supported** by the unit (display shows `--kWh`) | abort / `FFFFFFFF` | |
 
-**Status codes** (AM012): 0 = standby, 1 = heat demand (sub status 21 = waiting for compressor start, ~5 min), 4 = generator active DHW (sub status 107 while the compressor runs) – confirmed; the remaining texts in
-`btw_sdo.h` follow the usual BDR Thermea list and are not verified yet.
+**Status codes** (AM012), observed on a BTW 250 B: 0 = standby, 1 = heat demand, 4 = generator active (DHW).
+The texts for all other codes in `btw_sdo.h` follow the usual BDR Thermea list and are **not verified**
+(the text for 4 is also only inferred – the code itself was seen while the compressor ran).
+
+**Sub status codes** (AM014, from PDO `0x482` byte 3) – meaning inferred from timing, display texts not yet confirmed:
+
+| Sub status | Observed when |
+|---|---|
+| 0 | standby |
+| 21 | heat demand, waiting for compressor start (≈ 5.5 min; display: "Erzeuger startet" / generator starting) |
+| 107 | compressor starting |
+| 30 | compressor heating normally |
+| 93 | PV input (X18) active – 5 s after the signal |
+
+**PV input (X18):** switching the PV / SG signal on (here via a Shelly controlled by evcc) changed, within 5 s:
+the active setpoint `5610` from 50 °C to **60 °C**, sub status 30 → **93**, `5628/01` 1 → 4, `560E/01` 0 → 3,
+`503F` byte 1 → `06`, PDO `0x281` became active – and the unit switched on the **electric backup heater in addition to the
+compressor** (≈ 2.3 kW instead of ≈ 0.45 kW). Only feed the PV input when there really is surplus.
 
 **Time program** (`363E…3644/01`, one object per weekday, 19 bytes):
 `02 E6 10 1E E6 00 78 …` = 2 switch points of `E6 <activity> <time in 10 min>` →
