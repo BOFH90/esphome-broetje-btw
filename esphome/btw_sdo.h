@@ -143,7 +143,7 @@ inline bool get_int(uint16_t idx, uint8_t sub, size_t off, size_t len, bool is_s
   return true;
 }
 
-// Appliance status AM012 (BDR Thermea status codes; 0 and 1 confirmed on a BTW 250 B)
+// Appliance status AM012 (BDR Thermea status codes; 0, 1 and 4 confirmed on a BTW 250 B)
 inline const char *status_text(int32_t v) {
   switch (v) {
     case 0: return "Standby";

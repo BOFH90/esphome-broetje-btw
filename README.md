@@ -143,7 +143,7 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | `1003/xx`, `2002/xx`, `2004/xx` | – | error history (`2002` = CANopen time stamp) | | menu "Error history" |
 | `5044…5089` | – | energy counters → **not supported** by the unit (display shows `--kWh`) | abort / `FFFFFFFF` | |
 
-**Status codes** (AM012): 0 = standby, 1 = heat demand (confirmed); the remaining texts in
+**Status codes** (AM012): 0 = standby, 1 = heat demand (sub status 21 = waiting for compressor start, ~5 min), 4 = generator active DHW (sub status 107 while the compressor runs) – confirmed; the remaining texts in
 `btw_sdo.h` follow the usual BDR Thermea list and are not verified yet.
 
 **Time program** (`363E…3644/01`, one object per weekday, 19 bytes):
