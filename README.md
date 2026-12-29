@@ -177,7 +177,7 @@ Little endian. Temperatures are int16 in 0.01 °C.
 | `1003/xx`, `2002/xx`, `2004/xx` | – | error history (`2002` = CANopen time stamp) | | menu "Error history" |
 | `5044…5089` | – | energy counters → **not supported** by the unit (display shows `--kWh`) | abort / `FFFFFFFF` | |
 
-**Status codes** (AM012), observed on a BTW 250 B: 0 = standby, 1 = heat demand, 4 = generator active (DHW).
+**Status codes** (AM012), observed on a BTW 250 B: 0 = standby, 1 = heat demand, 4 = generator active (DHW), 8 = briefly at the end of a run.
 The texts for all other codes in `components/broetje_btw/broetje_btw.cpp` follow the usual BDR Thermea list and are **not verified**
 (the text for 4 is also only inferred – the code itself was seen while the compressor ran).
 
@@ -190,6 +190,7 @@ The texts for all other codes in `components/broetje_btw/broetje_btw.cpp` follow
 | 107 | compressor starting |
 | 30 | compressor heating normally |
 | 93 | PV input (X18) active – 5 s after the signal |
+| 44 | with status 8 for a few seconds when the compressor stops (end of a run) |
 
 **PV input (X18):** switching the PV / SG signal on (here via a Shelly controlled by evcc) changed, within 5 s:
 the active setpoint `5610` from 50 °C to **60 °C**, sub status 30 → **93**, `5628/01` 1 → 4, `560E/01` 0 → 3,
