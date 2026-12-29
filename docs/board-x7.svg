@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14">
+  <title>CU-HW-01: location and pinout of the L-BUS socket X7</title>
+  <style>
+    .page { fill: #ffffff; }
+    .pcb { fill: #2f6b4f; stroke: #1f4a36; stroke-width: 2; }
+    .silk { fill: #e8f1ea; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 700; }
+    .part { fill: #1c1f1e; stroke: #0d0f0e; }
+    .note { fill: #1d2420; }
+    .muted { fill: #5d6862; font-size: 12.5px; }
+    .warn { fill: #b42318; font-weight: 600; }
+    .pad { fill: #c9ccc9; stroke: #6f7470; stroke-width: 1.2; }
+    .pad1 { fill: #f2c94c; stroke: #8a6d00; stroke-width: 1.5; }
+    .lead { stroke: #1d2420; stroke-width: 1.4; fill: none; }
+    .head { font-weight: 700; font-size: 16px; fill: #1d2420; }
+  </style>
+  <rect class="page" x="0" y="0" width="960" height="640"/>
+  <text class="head" x="24" y="32">CU-HW-01 board, bottom area (view from the front, cover removed)</text>
+  <text class="muted" x="24" y="52">Drawn after a photo of a BTW 250 B (2023). Connectors sit on the lower board edge, cables leave downwards.</text>
+
+  <!-- PCB -->
+  <rect class="pcb" x="24" y="70" width="700" height="410" rx="6"/>
+
+  <!-- fuses -->
+  <rect x="44" y="96" width="170" height="44" rx="4" fill="#d9c79f" stroke="#7c6a43"/>
+  <rect x="70" y="108" width="118" height="20" rx="9" fill="#d8dcdf" stroke="#7d8287"/>
+  <text class="silk" x="44" y="160">F2  T 63mA</text>
+  <rect x="44" y="270" width="170" height="44" rx="4" fill="#d9c79f" stroke="#7c6a43"/>
+  <rect x="70" y="282" width="118" height="20" rx="9" fill="#d8dcdf" stroke="#7d8287"/>
+  <text class="silk" x="44" y="334">F1  T 6,3A</text>
+
+  <!-- relay -->
+  <rect class="part" x="34" y="352" width="200" height="128" rx="4"/>
+  <text x="134" y="412" fill="#cfd5d2" text-anchor="middle" font-weight="700">OMRON relay</text>
+  <text x="134" y="432" fill="#cfd5d2" text-anchor="middle" font-size="12">(black, large)</text>
+
+  <!-- LINE label -->
+  <text class="silk" x="262" y="350" transform="rotate(-90 262 350)">LINE</text>
+
+  <!-- big capacitor -->
+  <circle cx="330" cy="190" r="62" fill="#2a2a2e" stroke="#0e0e10" stroke-width="2"/>
+  <path d="M330 140 V240 M280 190 H380" stroke="#b9bdc2" stroke-width="5"/>
+  <text class="silk" x="378" y="120">C3</text>
+
+  <!-- transformer -->
+  <rect x="410" y="150" width="190" height="190" rx="6" fill="#1c1f1e"/>
+  <rect x="432" y="170" width="146" height="150" rx="4" fill="#e8e05a" stroke="#9c9420" stroke-width="2"/>
+  <text x="505" y="250" text-anchor="middle" font-weight="700" fill="#4a4510">TR1</text>
+  <text x="505" y="268" text-anchor="middle" font-size="12" fill="#4a4510">yellow transformer</text>
+
+  <!-- X7 -->
+  <text class="silk" x="372" y="392">X7</text>
+  <circle cx="300" cy="402" r="4" fill="#e8f1ea"/>
+  <g>
+    <rect class="pad1" x="306" y="410" width="18" height="62" rx="2"/>
+    <rect class="pad" x="336" y="410" width="18" height="62" rx="2"/>
+    <rect class="pad" x="366" y="410" width="18" height="62" rx="2"/>
+    <rect class="pad" x="396" y="410" width="18" height="62" rx="2"/>
+    <rect class="pad" x="426" y="410" width="18" height="62" rx="2"/>
+  </g>
+
+  <!-- X8 -->
+  <text class="silk" x="520" y="380">X8</text>
+  <text class="silk" x="472" y="384" font-size="12">1</text>
+  <rect x="470" y="392" width="140" height="80" rx="3" fill="#f4f1ea" stroke="#b9b2a2" stroke-width="1.5"/>
+  <g stroke-width="6" stroke-linecap="round">
+    <path d="M486 472 V600" stroke="#4caf2a"/>
+    <path d="M512 472 V600" stroke="#9aa3b5"/>
+    <path d="M538 472 V600" stroke="#e5c311"/>
+    <path d="M564 472 V600" stroke="#7a4a2a"/>
+    <path d="M590 472 V600" stroke="#2a2a2a"/>
+  </g>
+  <text class="muted" x="540" y="622" text-anchor="middle">cable to the control panel</text>
+
+  <!-- X14 -->
+  <text class="silk" x="660" y="370">X14</text>
+  <rect class="part" x="636" y="380" width="80" height="100" rx="3"/>
+  <rect x="652" y="420" width="48" height="40" fill="#0d0f0e" stroke="#3a3f3c"/>
+  <text class="muted" x="676" y="500" text-anchor="middle">service jack (RJ)</text>
+
+  <!-- board edge hint -->
+  <text class="muted" x="24" y="498">↑ lower edge of the board</text>
+
+  <!-- mains warning -->
+  <text class="warn" x="44" y="88" font-size="12.5">230 V parts (fuses, relay) – unit off before touching anything</text>
+
+  <!-- pin callouts (left, below the relay) -->
+  <path class="lead" d="M315 472 V520 H292"/>
+  <path class="lead" d="M345 472 V542 H292"/>
+  <path class="lead" d="M375 472 V564 H292"/>
+  <path class="lead" d="M405 472 V586 H292"/>
+  <path class="lead" d="M435 472 V608 H292"/>
+  <g class="note" text-anchor="end">
+    <text x="284" y="525">CANH ← CAN-H  <tspan font-weight="700">1</tspan></text>
+    <text x="284" y="547">CANL ← CAN-L  <tspan font-weight="700">2</tspan></text>
+    <text x="284" y="569">do not connect – 5 V  <tspan font-weight="700">3</tspan></text>
+    <text x="284" y="591">GND ← GND  <tspan font-weight="700">4</tspan></text>
+    <text x="284" y="613">do not connect – 24 V  <tspan font-weight="700">5</tspan></text>
+  </g>
+  <text class="muted" x="24" y="634">SN65HVD230 module ← X7 pin</text>
+
+  <!-- orientation box -->
+  <g>
+    <rect x="744" y="80" width="196" height="196" rx="8" fill="#f3f6f4" stroke="#c9d0cb"/>
+    <text class="head" x="756" y="106" font-size="14">Find X7</text>
+    <text class="note" x="756" y="130" font-size="13">• below the yellow</text>
+    <text class="note" x="768" y="147" font-size="13">transformer TR1</text>
+    <text class="note" x="756" y="170" font-size="13">• directly left of X8</text>
+    <text class="note" x="768" y="187" font-size="13">(white plug, 5 wires</text>
+    <text class="note" x="768" y="204" font-size="13">to the control panel)</text>
+    <text class="note" x="756" y="227" font-size="13">• pin 1 = left pad,</text>
+    <text class="note" x="768" y="244" font-size="13">next to "LINE" / dot</text>
+    <text class="muted" x="756" y="266">no plug – solder to pads</text>
+  </g>
+</svg>

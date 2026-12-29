@@ -48,6 +48,8 @@ the corresponding menu is open on the panel – see [Limitations](#limitations).
 
 ![Wiring: ESP32, SN65HVD230 and X7](docs/wiring.svg)
 
+![Location and pinout of X7 on the CU-HW-01 board](docs/board-x7.svg)
+
 The free L-BUS socket **X7** sits on the low-voltage side of the CU-HW-01 board next to X8
 (X8 goes to the control panel). Pins counted left to right:
 
